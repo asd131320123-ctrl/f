@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="回撤">
+<meta name="theme-color" content="#0E1117">
+<title>回撤 · 台股</title>
+<style>
+  :root{
+    --ink:#0E1117;--slab:#161B24;--slab-2:#1C222D;--line:#28303E;
+    --text:#E9E7E1;--muted:#79839A;--gold:#C9A227;--gold-hi:#F2DC93;
+    --long:#E04B4B;--short:#25A06B;--dir:var(--long);--warn:#E8615F;--blue:#5AA9E6;
+    --mono:ui-monospace,"SF Mono","Menlo","Consolas",monospace;
+    --ui:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--ink);color:var(--text);font-family:var(--ui)}
+  body{padding:max(16px,env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+       max-width:520px;margin:0 auto;font-variant-numeric:tabular-nums}
+
+  .head{background:var(--slab);border:1px solid var(--line);border-left:3px solid var(--gold);
+       border-radius:14px;padding:16px 18px;margin-bottom:14px}
+  .head .n{font-family:var(--mono);font-size:46px;font-weight:800;color:var(--gold-hi);line-height:1}
+  .head .n small{font-size:20px;font-weight:700;margin-left:6px;color:var(--gold)}
+  .head .lab{font-size:15px;font-weight:700;color:var(--text);letter-spacing:.02em;margin-top:8px}
+  .head .sub{font-size:13px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .head .cross{font-size:12px;color:var(--gold);margin-top:7px;line-height:1.5;
+       border-top:1px solid var(--line);padding-top:7px}
+  .head.idle .n{color:#3C4557}
+  .head.idle .lab{color:var(--muted)}
+
+  .dir{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--slab);
+       border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:12px}
+  .dir button{appearance:none;border:0;background:transparent;color:var(--muted);
+       font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.05em;
+       padding:11px 0;border-radius:8px;cursor:pointer;transition:background .15s,color .15s}
+  .dir button[aria-pressed="true"]{background:var(--dir);color:#fff}
+  .dir button:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+
+  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .field{background:var(--slab);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px}
+  .field label{display:block;font-size:11px;letter-spacing:.14em;color:var(--muted);margin-bottom:4px}
+  .field input{width:100%;border:0;background:transparent;color:var(--text);
+       font-family:var(--mono);font-size:24px;font-weight:600;padding:0}
+  .field input::placeholder{color:#3C4557}
+  .field input:focus{outline:none}
+  .field:focus-within{border-color:var(--gold)}
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+  .steps button{appearance:none;border:1px solid var(--line);background:var(--slab-2);
+       color:var(--text);font-family:var(--mono);font-size:19px;font-weight:700;
+       padding:9px 0;border-radius:8px;cursor:pointer;line-height:1;transition:background .12s}
+  .steps button:active{background:var(--gold);color:#1A1405;border-color:var(--gold)}
+  .steps button:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+  .stepnote{font-size:10px;color:#5E6779;text-align:center;margin-top:5px;letter-spacing:.04em}
+
+  .meta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+       font-size:12px;color:var(--muted);padding:12px 2px 4px;min-height:34px}
+  .meta b{font-family:var(--mono);color:var(--text);font-weight:600}
+  .meta .warn{color:var(--gold-hi)}
+
+  .ladder{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+  .cap{display:flex;justify-content:space-between;align-items:center;
+       font-size:11px;letter-spacing:.14em;color:var(--muted);padding:7px 12px}
+  .cap span:last-child{font-family:var(--mono);font-size:14px;letter-spacing:0;color:#B9BECB}
+  .rows{position:relative;margin:2px 0}
+  .rows::before{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px;background:var(--line);border-radius:2px}
+  .row{position:relative;display:grid;grid-template-columns:52px 1fr auto;align-items:center;
+       column-gap:10px;row-gap:3px;
+       padding:12px 12px 12px 20px;border-radius:10px;cursor:pointer;transition:background .12s}
+  .row:active{background:var(--slab-2)}
+  .row .ratio{font-family:var(--mono);font-size:13px;color:var(--muted);font-weight:600}
+  .row .price{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .row .dist{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right;line-height:1.45}
+  .row .dist i{font-style:normal;display:block;font-size:11px;color:#5E6779}
+  .row .note{grid-column:2/-1;font-size:12px;letter-spacing:.02em;line-height:1.4}
+  .row .note.red{color:var(--warn)}
+  .row .note.deep{color:var(--blue)}
+  .row::before{content:"";position:absolute;left:0;top:24px;width:10px;height:2px;background:var(--line)}
+  .row.pocket{background:linear-gradient(90deg,rgba(201,162,39,.13),rgba(201,162,39,0))}
+  .row.pocket .ratio,.row.pocket .price{color:var(--gold-hi)}
+  .row.pocket::before{background:var(--gold);width:14px;height:3px}
+  .row.thin .dist{color:var(--long)}
+  .pocket-tag{font-size:11px;letter-spacing:.14em;color:var(--blue);padding:0 12px 8px 20px}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;
+       margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
+       font-size:11px;color:#5E6779;line-height:1.6}
+  .clear{appearance:none;border:0;background:transparent;color:var(--muted);
+       font-family:inherit;font-size:13px;padding:6px 2px;cursor:pointer;text-decoration:underline;white-space:nowrap}
+  .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+       background:var(--gold);color:#1A1405;font-size:13px;font-weight:700;
+       padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:34px 20px;line-height:1.7}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="head idle" id="head">
+  <div class="n">—<small>tick</small></div>
+  <div class="lab">賺幾個 tick 才有錢賺</div>
+  <div class="sub">填入高低點後計算</div>
+</div>
+
+<div class="dir" role="group" aria-label="方向">
+  <button id="btnLong" aria-pressed="true">做多</button>
+  <button id="btnShort" aria-pressed="false">做空</button>
+</div>
+
+<div class="inputs">
+  <div class="field">
+    <label for="hi">高點</label>
+    <input id="hi" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+    <div class="steps">
+      <button type="button" data-t="hi" data-d="-1" aria-label="高點減一 tick">−</button>
+      <button type="button" data-t="hi" data-d="1" aria-label="高點加一 tick">＋</button>
+    </div>
+    <div class="stepnote" id="stepHi">1 tick</div>
+  </div>
+  <div class="field">
+    <label for="lo">低點</label>
+    <input id="lo" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+    <div class="steps">
+      <button type="button" data-t="lo" data-d="-1" aria-label="低點減一 tick">−</button>
+      <button type="button" data-t="lo" data-d="1" aria-label="低點加一 tick">＋</button>
+    </div>
+    <div class="stepnote" id="stepLo">1 tick</div>
+  </div>
+</div>
+
+<div class="meta">
+  <span id="metaLeft"></span>
+  <span id="metaRight"></span>
+</div>
+
+<div id="out"></div>
+
+<div class="foot">
+  <span>成本以 1 張、手續費 2.8 折（最低 20 元）與證交稅 1.5‰ 計算</span>
+  <button class="clear" id="clear">清除</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var RATIOS=[0.236,0.382,0.5,0.618,0.786];
+  var POCKET=[0.5,0.618];
+  var NOTE_RED=[0.236,0.382];
+  var TXT_RED='注意回踩　未進場　低點是否抬高或平高';
+  var TXT_DEEP='深度回撤可注意';
+  var FEE=0.001425, DISC=0.28, TAX=0.0015, MIN_FEE=20, LOT=1000;
+  var dir='long';
+
+  var hi=document.getElementById('hi'), lo=document.getElementById('lo');
+  var out=document.getElementById('out'), head=document.getElementById('head');
+  var metaL=document.getElementById('metaLeft'), metaR=document.getElementById('metaRight');
+  var toastEl=document.getElementById('toast'), toastTimer;
+  var fields={hi:hi, lo:lo};
+  var stepNotes={hi:document.getElementById('stepHi'), lo:document.getElementById('stepLo')};
+
+  function tickOf(p){
+    if(p<10) return 0.01;
+    if(p<50) return 0.05;
+    if(p<100) return 0.1;
+    if(p<500) return 0.5;
+    if(p<1000) return 1;
+    return 5;
+  }
+  function dpOf(t){return t<1?2:0;}
+  function snap(p){
+    var t=tickOf(p);
+    var s=Math.round(p/t)*t;
+    if(tickOf(s)!==t){ t=tickOf(s); s=Math.round(p/t)*t; }
+    return s;
+  }
+  function num(el){
+    var v=parseFloat(String(el.value).replace(/[^0-9.]/g,''));
+    return isFinite(v)?v:null;
+  }
+  function toast(msg){
+    toastEl.textContent=msg;toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){toastEl.classList.remove('show');},1400);
+  }
+  function copy(text){
+    var done=function(){toast('已複製 '+text);};
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,fallback);
+    }else{fallback();}
+    function fallback(){
+      var t=document.createElement('textarea');
+      t.value=text;t.style.position='fixed';t.style.opacity='0';
+      document.body.appendChild(t);t.select();
+      try{document.execCommand('copy');done();}catch(e){toast('無法複製，請手動輸入');}
+      document.body.removeChild(t);
+    }
+  }
+  function costAt(price){
+    var t=tickOf(price);
+    var amt=price*LOT;
+    var fee=Math.max(MIN_FEE,Math.floor(amt*FEE*DISC));
+    var tax=Math.floor(amt*TAX);
+    var total=fee*2+tax;
+    return {tick:t, total:total, ticks:Math.floor(total/LOT/t)+1};
+  }
+
+  function step(key,dirn){
+    var el=fields[key];
+    var v=num(el);
+    if(v===null){ el.focus(); return; }
+    var t = dirn>0 ? tickOf(v) : tickOf(Math.max(0.0001, v-0.0001));
+    var nv = dirn>0 ? v+t : v-t;
+    if(nv<t) nv=t;
+    nv=snap(nv);
+    el.value=nv.toFixed(dpOf(tickOf(nv)));
+    render();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.steps button'),function(b){
+    b.addEventListener('click',function(){ step(b.dataset.t, parseInt(b.dataset.d,10)); });
+  });
+
+  function updateStepNotes(){
+    ['hi','lo'].forEach(function(k){
+      var v=num(fields[k]);
+      stepNotes[k].textContent = (v===null) ? '1 tick'
+        : '1 tick ＝ '+tickOf(v).toFixed(dpOf(tickOf(v)))+' 元';
+    });
+  }
+
+  function render(){
+    updateStepNotes();
+    var a=num(hi), b=num(lo);
+    if(a===null||b===null||a===b){
+      head.className='head idle';
+      head.innerHTML='<div class="n">—<small>tick</small></div>'
+        +'<div class="lab">賺幾個 tick 才有錢賺</div>'
+        +'<div class="sub">填入高低點後計算</div>';
+      out.innerHTML='<p class="empty">填入這一段走勢的高點與低點，<br>下面會列出五檔回撤價位。</p>';
+      metaL.textContent='';metaR.textContent='';
+      return;
+    }
+    var high=Math.max(a,b), low=Math.min(a,b), range=high-low;
+    var swapped=(a<b);
+    var anchor=(dir==='long')?high:low;
+    var dp=Math.max(dpOf(tickOf(low)),dpOf(tickOf(high)));
+    var f=function(n){return n.toFixed(dp);};
+
+    var rows=RATIOS.map(function(r){
+      var raw=(dir==='long')?high-range*r:low+range*r;
+      var price=snap(raw);
+      var c=costAt(price);
+      return {r:r, price:price, tick:c.tick, need:c.ticks, total:c.total,
+        dist:Math.round(Math.abs(price-anchor)/c.tick),
+        pct:Math.abs(price-anchor)/anchor*100};
+    }).sort(function(x,y){return y.price-x.price;});
+
+    var worst=rows[0], set={};
+    rows.forEach(function(o){ set[o.tick]=1; if(o.need>worst.need) worst=o; });
+    var mixed=Object.keys(set).length>1;
+
+    var h='<div class="n">'+worst.need+'<small>tick</small></div>'
+      +'<div class="lab">賺 '+worst.need+' 個 tick 以上才有錢賺</div>'
+      +'<div class="sub">1 tick ＝ '+worst.tick.toFixed(dpOf(worst.tick))+' 元'
+      +'　來回成本 '+worst.total.toLocaleString()+' 元</div>';
+    if(mixed){
+      h+='<div class="cross">這段區間跨過升降單位分界，各回撤價的 tick 大小不同。'
+        +'上面取最嚴格的一檔（'+f(worst.price)+'）計算，進在哪裡都不會算少。</div>';
+    }
+    head.className='head'; head.innerHTML=h;
+
+    metaL.innerHTML='區間 <b>'+f(range)+'</b> 元 ＝ <b>'+(range/anchor*100).toFixed(2)+'</b>%';
+    metaR.innerHTML=swapped
+      ? '<span class="warn">已自動判定高低點</span>'
+      : '0% 起算＝'+(dir==='long'?'高點':'低點')+' <b>'+f(anchor)+'</b>';
+
+    var html='<div class="ladder">';
+    html+='<div class="cap"><span>高點</span><span>'+f(high)+'</span></div><div class="rows">';
+    rows.forEach(function(o){
+      var isP=POCKET.indexOf(o.r)>-1;
+      var thin=o.dist<o.need;
+      var note='';
+      if(NOTE_RED.indexOf(o.r)>-1) note='<span class="note red">'+TXT_RED+'</span>';
+      else if(o.r===0.786) note='<span class="note deep">'+TXT_DEEP+'</span>';
+      html+='<div class="row'+(isP?' pocket':'')+(thin?' thin':'')+'" data-copy="'+f(o.price)+'" role="button" tabindex="0">'
+          + '<span class="ratio">'+(o.r*100).toFixed(1)+'%</span>'
+          + '<span class="price">'+f(o.price)+'</span>'
+          + '<span class="dist">'+o.dist+' tick<i>'+(thin?'不夠成本':o.pct.toFixed(2)+'%')+'</i></span>'
+          + note
+          + '</div>';
+    });
+    html+='</div><div class="pocket-tag">0.5 – 0.618 黃金回撤區</div>';
+    html+='<div class="cap"><span>低點</span><span>'+f(low)+'</span></div></div>';
+    out.innerHTML=html;
+  }
+
+  out.addEventListener('click',function(e){
+    var row=e.target.closest('.row');
+    if(row) copy(row.dataset.copy);
+  });
+  out.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    var row=e.target.closest('.row');
+    if(row){e.preventDefault();copy(row.dataset.copy);}
+  });
+  document.getElementById('btnLong').addEventListener('click',function(){setDir('long');});
+  document.getElementById('btnShort').addEventListener('click',function(){setDir('short');});
+  function setDir(d){
+    dir=d;
+    document.getElementById('btnLong').setAttribute('aria-pressed',d==='long');
+    document.getElementById('btnShort').setAttribute('aria-pressed',d==='short');
+    document.documentElement.style.setProperty('--dir',d==='long'?'var(--long)':'var(--short)');
+    render();
+  }
+  document.getElementById('clear').addEventListener('click',function(){
+    hi.value='';lo.value='';render();hi.focus();
+  });
+  hi.addEventListener('input',render);
+  lo.addEventListener('input',render);
+  render();
+})();
+</script>
+</body>
+</html>
